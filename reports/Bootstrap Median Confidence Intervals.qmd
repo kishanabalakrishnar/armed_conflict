@@ -1,0 +1,125 @@
+---
+title: "Bootstrap Confidence Intervals for the Differences in Medians"
+format: pdf
+author: "Kishana Balakrishnar (1007280586)"
+---
+
+# Packages
+```{r}
+#| output: FALSE
+library(tidyverse)
+library(knitr)
+library(boot)
+```
+
+# Loading the Dataset
+```{r}
+#| output: FALSE
+data <- read_csv("../data/processed/final_data.csv")
+data2017 <- data |> filter(year == 2017)
+```
+
+# Summary Statistics of Armed Conflict
+```{r}
+#| echo: FALSE
+data2017 |>
+  group_by(armed_conflict) |>
+  summarise(n = n(),
+            median.maternal_mortality = median(maternal_mortality, na.rm = TRUE))
+```
+```{r}
+#| echo: FALSE
+obs.med.diff <- median(data2017[data2017$armed_conflict == 1,]$maternal_mortality, na.rm = TRUE) -
+  median(data2017[data2017$armed_conflict == 0,]$maternal_mortality, na.rm = TRUE)
+obs.med.diff
+```
+
+Summary statistics match. 
+
+# Maternal Mortality
+
+```{r}
+set.seed(123)
+data2017_maternal <- data2017 |> filter(!is.na(maternal_mortality))
+get_median_diff_maternal <- function(data, indices) {
+  sample_data <- data[indices, ]
+  group_meds <- tapply(sample_data$maternal_mortality, sample_data$armed_conflict, 
+  FUN = median)
+  meddiff <- group_meds[2] - group_meds[1]
+  return(meddiff)
+}
+
+bootout_maternal <- boot(data2017_maternal, statistic = get_median_diff_maternal, 
+strata = data2017_maternal$armed_conflict, R = 1000)
+boot.ci(boot.out = bootout_maternal, conf = 0.95, type = c("basic", "perc", "bca"))
+```
+
+# Infant Mortality
+```{r}
+set.seed(123)
+data2017_infant <- data2017 |> filter(!is.na(infant_mortality))
+get_median_diff_infant <- function(data, indices) {
+  sample_data <- data[indices, ]
+  group_meds <- tapply(sample_data$infant_mortality, sample_data$armed_conflict, 
+  FUN = median)
+  meddiff <- group_meds[2] - group_meds[1]
+  return(meddiff)
+}
+
+bootout_infant <- boot(data2017_infant, statistic = get_median_diff_infant, 
+strata = data2017_infant$armed_conflict, R = 1000)
+boot.ci(boot.out = bootout_infant, conf = 0.95, type = c("basic", "perc", "bca"))
+```
+
+# Under-5 Mortality
+```{r}
+set.seed(123)
+data2017_under5 <- data2017 |> filter(!is.na(under5_mortality))
+get_median_diff_under5 <- function(data, indices) {
+  sample_data <- data[indices, ]
+  group_meds <- tapply(sample_data$under5_mortality, 
+  sample_data$armed_conflict, FUN = median)
+  meddiff <- group_meds[2] - group_meds[1]
+  return(meddiff)
+}
+
+bootout_under5 <- boot(data2017_under5, 
+statistic = get_median_diff_under5, 
+strata = data2017_under5$armed_conflict, R = 1000)
+boot.ci(boot.out = bootout_under5, conf = 0.95, 
+type = c("basic", "perc", "bca"))
+```
+
+# Neonatal Mortality
+```{r}
+set.seed(123)
+data2017_neonatal <- data2017 |> filter(!is.na(neonatal_mortality))
+get_median_diff_neonatal <- function(data, indices) {
+  sample_data <- data[indices, ]
+  group_meds <- tapply(sample_data$neonatal_mortality, 
+  sample_data$armed_conflict, FUN = median)
+  meddiff <- group_meds[2] - group_meds[1]
+  return(meddiff)
+}
+
+bootout_neonatal <- boot(data2017_neonatal, statistic = get_median_diff_neonatal, 
+strata = data2017_neonatal$armed_conflict, R = 1000)
+boot.ci(boot.out = bootout_neonatal, conf = 0.95, type = c("basic", "perc", "bca"))
+```
+
+# Table of the 95% Bootstrap Confidence Intervals for the Differences in Medians Across Mortality Rates By Armed Conflict (2017 Data)
+```{r}
+#| echo: FALSE
+CI_methods <- c("Basic", "Percentile", "BCa")
+maternal_CIs <- c("(-37.0, 210.5)", "(42.5, 290.0)", "(50.0, 301.2)")
+infant_CIs <- c("(9.50, 32.70)", "(6.90, 30.10)", "(7.80, 33.27)")
+under5_CIs <- c("(11.40, 49.55)", "(8.25, 46.40)", "(9.50, 48.54)")
+neonatal_CIs <- c("(5.30, 19.10)", "(4.60, 18.40)", "(4.68, 18.54)")
+results_table <- data.frame("95% CIs Bootstrap Method" = CI_methods,
+"Maternal Mortality" = maternal_CIs,
+"Neonatal Mortality" = neonatal_CIs,
+"Infant Mortality" = infant_CIs,
+"Under-Five Mortality" = under5_CIs,
+check.names = FALSE)
+kable(results_table, digits = 2)
+```
